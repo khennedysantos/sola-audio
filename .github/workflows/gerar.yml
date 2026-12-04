@@ -13,6 +13,9 @@ on:
       partes:
         description: "Em quantas máquinas dividir"
         default: "8"
+      cloudflare:
+        description: "Onde publicar no Cloudflare: worker ou pages"
+        default: "pages"
       github_pages:
         description: "Publicar também no GitHub Pages (não para testes: a publicação substitui tudo)"
         type: boolean
@@ -106,7 +109,13 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --yes wrangler@4 deploy
+        run: |
+          if [ "${{ inputs.cloudflare }}" = "pages" ]; then
+            npx --yes wrangler@4 pages project create sola-audio-pages --production-branch main || true
+            npx --yes wrangler@4 pages deploy site --project-name sola-audio-pages --branch main --commit-dirty=true
+          else
+            npx --yes wrangler@4 deploy
+          fi
       - uses: actions/upload-pages-artifact@v3
         if: ${{ inputs.github_pages }}
         with:
