@@ -107,7 +107,7 @@ def indice(saida):
     for p in sorted(Path(saida).glob("*/tempos.json")):
         livros[p.parent.name] = len(json.loads(p.read_text()))
     (Path(saida) / "indice.json").write_text(json.dumps(
-        {"voz": "faber", "formato": "ogg-opus-24k", "gerado": time.strftime("%Y-%m-%d"), "livros": livros},
+        {"voz": "faber", "formato": "ogg-opus-24k", "gerado": time.strftime("%Y%m%d%H%M"), "livros": livros},
         separators=(",", ":")))
     print(f"{len(livros)} livros no índice")
 
