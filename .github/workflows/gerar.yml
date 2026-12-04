@@ -1,0 +1,101 @@
+name: Gerar áudio
+
+# Gera o áudio da Bíblia Livre (voz faber do Piper) e publica pelo GitHub Pages.
+# O áudio não é commitado: cada execução gera tudo de novo e publica como artefato do Pages,
+# então o repositório não acumula histórico de arquivos grandes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      escopo:
+        description: "O que gerar: nt, at, salmos, tudo ou códigos (MAT,PSA)"
+        default: "nt,salmos"
+      partes:
+        description: "Em quantas máquinas dividir"
+        default: "8"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  planejar:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: khennedysantos/logos-biblia
+          path: textos
+          sparse-checkout: data/bibles/blivre
+      - id: p
+        run: echo "matrix=$(python3 gerar.py plano '${{ inputs.escopo }}' ${{ inputs.partes }})" >> "$GITHUB_OUTPUT"
+
+  gerar:
+    needs: planejar
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: ${{ fromJSON(needs.planejar.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: khennedysantos/logos-biblia
+          path: textos
+          sparse-checkout: data/bibles/blivre
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Voz faber (CC0)
+        uses: actions/cache@v4
+        with:
+          path: vozes
+          key: piper-faber-medium-v1
+      - name: Instalar
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          pip install -q piper-tts==1.9.0 numpy
+          mkdir -p vozes
+          for x in onnx onnx.json; do
+            [ -f vozes/pt_BR-faber-medium.$x ] || curl -sfL -o vozes/pt_BR-faber-medium.$x \
+              "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/pt_BR-faber-medium.$x"
+          done
+      - name: Gerar ${{ matrix.parte }}
+        run: python3 gerar.py livros '${{ matrix.parte }}' --saida audio
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audio-${{ strategy.job-index }}
+          path: audio
+          retention-days: 3
+
+  publicar:
+    needs: gerar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: audio-*
+          merge-multiple: true
+          path: site/audio
+      - name: Montar o site
+        run: |
+          cp index.html site/
+          touch site/.nojekyll
+          python3 gerar.py indice --saida site/audio
+          du -sh site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

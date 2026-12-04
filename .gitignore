@@ -1,0 +1,6 @@
+audio/
+site/
+textos/
+vozes/
+__pycache__/
+*.wav
