@@ -76,8 +76,13 @@ def gerar(livros, saida):
                 if not texto:
                     blocos.append(sil); t0 += len(sil) / SR
                     continue
-                x = np.concatenate([np.frombuffer(ch.audio_int16_bytes, dtype=np.int16).astype(np.float32) / 32768
-                                    for ch in voz.synthesize(texto)])
+                pedacos = [np.frombuffer(ch.audio_int16_bytes, dtype=np.int16).astype(np.float32) / 32768
+                           for ch in voz.synthesize(texto)]
+                if not pedacos:                         # só pontuação: a voz não diz nada, fica o silêncio
+                    print(f"  aviso: {livro} {c}:{len(ts)} sem fala: {texto!r}", flush=True)
+                    blocos.append(sil); t0 += len(sil) / SR
+                    continue
+                x = np.concatenate(pedacos)
                 if len(x) > 2 * n:
                     x[:n] *= rampa; x[-n:] *= rampa[::-1]
                 blocos += [x, sil]; t0 += (len(x) + len(sil)) / SR

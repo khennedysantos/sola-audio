@@ -42,6 +42,7 @@ jobs:
     needs: planejar
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix: ${{ fromJSON(needs.planejar.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
