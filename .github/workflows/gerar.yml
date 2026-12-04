@@ -1,6 +1,7 @@
 name: Gerar áudio
 
-# Gera o áudio da Bíblia Livre (voz faber do Piper) e publica pelo GitHub Pages.
+# Gera o áudio da Bíblia Livre (voz faber do Piper) e publica no Cloudflare Pages (o endereço principal,
+# sola-audio-pages.pages.dev) e no GitHub Pages (reserva).
 # O áudio não é commitado: cada execução gera tudo de novo e publica como artefato do Pages,
 # então o repositório não acumula histórico de arquivos grandes.
 
@@ -13,9 +14,6 @@ on:
       partes:
         description: "Em quantas máquinas dividir"
         default: "8"
-      cloudflare:
-        description: "Onde publicar no Cloudflare: worker ou pages"
-        default: "pages"
       github_pages:
         description: "Publicar também no GitHub Pages (não para testes: a publicação substitui tudo)"
         type: boolean
@@ -104,18 +102,12 @@ jobs:
           touch site/.nojekyll
           python3 gerar.py indice --saida site/audio
           du -sh site
-      - name: Publicar no Cloudflare (sola-audio.khennedysantos123.workers.dev)
+      - name: Publicar no Cloudflare Pages (sola-audio-pages.pages.dev)
         if: ${{ env.TEM_CF == 'sim' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          if [ "${{ inputs.cloudflare }}" = "pages" ]; then
-            npx --yes wrangler@4 pages project create sola-audio-pages --production-branch main || true
-            npx --yes wrangler@4 pages deploy site --project-name sola-audio-pages --branch main --commit-dirty=true
-          else
-            npx --yes wrangler@4 deploy
-          fi
+        run: npx --yes wrangler@4 pages deploy site --project-name sola-audio-pages --branch main --commit-dirty=true
       - uses: actions/upload-pages-artifact@v3
         if: ${{ inputs.github_pages }}
         with:

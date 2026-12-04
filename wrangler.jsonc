@@ -1,6 +1,0 @@
-// Áudio do Sola no Cloudflare (Worker só com arquivos estáticos, sem código): publicado pelo workflow gerar.yml
-{
-  "name": "sola-audio",
-  "compatibility_date": "2026-11-01",
-  "assets": { "directory": "./site" }
-}
