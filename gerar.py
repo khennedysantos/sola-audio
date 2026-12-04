@@ -20,13 +20,15 @@ AT = ("GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB P
 NT = ("MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN "
       "JUD REV").split()
 
-# palavras que a voz lê errado: "grafia no texto": "grafia que soa certo" (ou [[ fonemas do espeak ]])
-PRONUNCIA = {"SENHRO": "Senhor"}
+# palavras que a voz lê errado (pronuncia.json): "grafia no texto": "grafia que soa certo" (ou [[ fonemas do espeak ]]);
+# troca só a palavra inteira, a mais longa primeiro ("Ben-Hadade" antes de "Hadade")
+PRONUNCIA = json.loads((Path(__file__).parent / "pronuncia.json").read_text(encoding="utf-8"))
+RE_PRONUNCIA = re.compile(r"(?<![\w-])(" + "|".join(re.escape(k) for k in sorted(PRONUNCIA, key=len, reverse=True)) +
+                          r")(?![\w-])")
 
 
 def normalizar(t):
-    for de, para in PRONUNCIA.items():
-        t = t.replace(de, para)
+    t = RE_PRONUNCIA.sub(lambda m: PRONUNCIA[m.group()], t)
     # maiúsculas de destaque (SENHOR, DEUS, EU SOU) seriam soletradas
     t = re.sub(r"\b[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{2,}\b", lambda m: m.group().capitalize(), t)
     t = re.sub(r"[“”\"*]", "", t)
