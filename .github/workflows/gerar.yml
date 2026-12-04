@@ -13,6 +13,10 @@ on:
       partes:
         description: "Em quantas máquinas dividir"
         default: "8"
+      github_pages:
+        description: "Publicar também no GitHub Pages (não para testes: a publicação substitui tudo)"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -104,7 +108,9 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 deploy
       - uses: actions/upload-pages-artifact@v3
+        if: ${{ inputs.github_pages }}
         with:
           path: site
       - id: deploy
+        if: ${{ inputs.github_pages }}
         uses: actions/deploy-pages@v4
