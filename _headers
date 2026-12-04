@@ -3,5 +3,5 @@
   Cache-Control: public, max-age=86400
 
 /audio/indice.json
-  Access-Control-Allow-Origin: *
+  ! Cache-Control
   Cache-Control: public, max-age=300
