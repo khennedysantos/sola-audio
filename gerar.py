@@ -260,16 +260,21 @@ def parte(e, partes, k, saida):
 
 
 # ---------- o que já está publicado ----------
+# o Cloudflare recusa (403) o nome padrão do Python ("Python-urllib"): sem um nome próprio, cada arquivo levava três
+# tentativas perdidas antes de cair na reserva
+CABECALHOS = {"User-Agent": "sola-audio/1.0 (+https://solabiblia.com.br)"}
+
+
 def pegar(caminho, tentativas=3):
     """bytes de audio/<caminho> no endereço publicado (Cloudflare; GitHub Pages de reserva), ou None"""
     for base in PUBLICADO:
         for n in range(tentativas):
             try:
-                with urllib.request.urlopen(base + caminho, timeout=120) as r:
+                with urllib.request.urlopen(urllib.request.Request(base + caminho, headers=CABECALHOS), timeout=120) as r:
                     return r.read()
             except urllib.error.HTTPError as erro:
-                if erro.code == 404:
-                    break
+                if 400 <= erro.code < 500 and erro.code != 429:
+                    break                                # não adianta repetir: tenta o outro endereço
             except Exception:
                 pass
             time.sleep(2 * (n + 1))
