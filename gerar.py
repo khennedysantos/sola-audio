@@ -22,6 +22,7 @@ uso:
   python3 gerar.py parte <escopo> <partes> <k>      gera a parte k dessa divisão (livros e páginas)
   python3 gerar.py livros MAT,MRK                   gera livros da Bíblia
   python3 gerar.py paginas confissoes/heidelberg    gera páginas (prefixos de endereço)
+  python3 gerar.py mudancas                         o escopo do que mudou no site desde a última publicação (automático)
   python3 gerar.py completar|montar|indice|conferir [--saida site/audio]   passos da publicação (veja o workflow)
 escopo (separado por vírgula): nt, at, salmos, tudo ou códigos (MAT,PSA) para a Bíblia; confissoes, familia, leituras,
 pais, acervo (as quatro) ou um prefixo de endereço (confissoes/heidelberg, leituras/calvino) para as páginas; nada =
@@ -239,6 +240,27 @@ def grupos(e, partes):
         else:
             g[2][nome] = paginas[nome]
     return gs
+
+
+def mudancas():
+    """o escopo do que mudou no site desde a última publicação (para a execução automática): os livros da Bíblia com
+    algum capítulo de texto diferente do publicado e as páginas de leitura novas ou com texto diferente; vazio = nada"""
+    idx = indice_publicado()
+    v = idx.get("gerado", "")
+    livros = []
+    for livro in AT + NT:
+        pub = pegar_json(f"{livro}/tempos.json?v={v}") or {}
+        caps = json.load(open(TEXTOS / f"{livro}.json"))
+        if len(pub) != len(caps) or any(pub.get(str(c), {}).get("h") != hashlib.sha1("\n".join(vs).encode()).hexdigest()[:10]
+                                         for c, vs in enumerate(caps, 1)):
+            livros.append(livro)
+    paginas = []
+    for pg, it in paginas_de(list(SECOES)).items():
+        pub = tempos_publicados(colecao(pg)).get(pg)
+        if not pub or pub.get("h") != hash_texto([t for t, _, _ in it]) or len(pub.get("t", [])) != len(it):
+            paginas.append(pg)
+    print(f"mudaram: {len(livros)} livros, {len(paginas)} páginas", file=sys.stderr)
+    print(",".join(livros + paginas))
 
 
 def plano(e, partes):
@@ -544,6 +566,8 @@ if __name__ == "__main__":
         gerar(escopo(args[0]), saida)
     elif cmd == "paginas":
         gerar_paginas(paginas_de(escopo_paginas(args[0])), saida)
+    elif cmd == "mudancas":
+        mudancas()
     elif cmd in ("completar", "montar", "indice", "conferir"):
         globals()[cmd](saida)
     else:

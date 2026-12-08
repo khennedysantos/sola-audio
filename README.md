@@ -12,3 +12,11 @@
 Tamanho: ~10 MB por hora de fala; a Bíblia toda (~75 h) dá ~750 MB, abaixo do limite de 1 GB do Pages.
 
 O Cloudflare não responde a pedidos por trecho (Range), que o Safari usa para tocar áudio: por isso o site baixa o capítulo inteiro e toca a cópia da memória (blob), o que também deixa pular de versículo sem depender do servidor. Os secrets `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` ficam no repositório; sem eles, só o GitHub Pages é publicado.
+
+
+## Esteira automática (dez/2026)
+
+O workflow **Gerar áudio** roda sozinho todo dia às 04:23 de Brasília com o escopo `auto`: o `gerar.py mudancas`
+compara o texto do site (a `main` do logos-biblia) com o que está publicado e gera só os livros da Bíblia com texto
+diferente e as páginas de leitura novas ou mudadas (confissões, catecismos, família, leituras e Pais). Sem mudança, não
+faz nada. À mão, `auto` também é o padrão do botão *Run workflow*.

@@ -7,11 +7,15 @@ name: Gerar áudio
 # do ar o que não foi gerado agora (gerar.py completar) e recusa publicar se algo publicado fosse sumir (conferir).
 
 on:
+  # a esteira: todo dia, gera só o que mudou no site desde a última publicação (livros da Bíblia com texto diferente e
+  # páginas de leitura novas ou mudadas); sem mudança, não faz nada
+  schedule:
+    - cron: "23 7 * * *"        # 04:23 de Brasília
   workflow_dispatch:
     inputs:
       escopo:
-        description: "O que gerar (o resto do que está no ar é mantido): Bíblia = nt, at, salmos, tudo ou códigos (MAT,PSA); páginas = confissoes, familia, leituras, pais, acervo ou um endereço (confissoes/heidelberg); nada = só publicar de novo"
-        default: "confissoes/heidelberg"
+        description: "O que gerar (o resto do que está no ar é mantido): auto = só o que mudou no site; Bíblia = nt, at, salmos, tudo ou códigos (MAT,PSA); páginas = confissoes, familia, leituras, pais, acervo ou um endereço (confissoes/heidelberg); nada = só publicar de novo"
+        default: "auto"
       partes:
         description: "Em quantas máquinas dividir"
         default: "8"
@@ -39,6 +43,8 @@ jobs:
     outputs:
       matrix: ${{ steps.p.outputs.matrix }}
       textos: ${{ steps.ref.outputs.sha }}
+      escopo: ${{ steps.e.outputs.escopo }}
+      vazio: ${{ steps.e.outputs.vazio }}
     steps:
       - uses: actions/checkout@v4
       # todas as máquinas leem o mesmo commit do site, para a divisão do plano valer em todas
@@ -59,11 +65,23 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q beautifulsoup4 lxml
+      - id: e
+        name: O que gerar
+        env:
+          ESCOPO: ${{ inputs.escopo || 'auto' }}
+        run: |
+          if [ "$ESCOPO" = "auto" ]; then e=$(python3 gerar.py mudancas); else e="$ESCOPO"; fi
+          echo "escopo=$e" >> "$GITHUB_OUTPUT"
+          if [ -z "$e" ]; then echo "vazio=sim" >> "$GITHUB_OUTPUT"; echo "Nada mudou no site: nada a gerar."; fi
       - id: p
-        run: echo "matrix=$(python3 gerar.py plano '${{ inputs.escopo }}' ${{ inputs.partes }})" >> "$GITHUB_OUTPUT"
+        if: ${{ steps.e.outputs.vazio != 'sim' }}
+        env:
+          ESCOPO: ${{ steps.e.outputs.escopo }}
+        run: echo "matrix=$(python3 gerar.py plano "$ESCOPO" ${{ inputs.partes || '8' }})" >> "$GITHUB_OUTPUT"
 
   gerar:
     needs: planejar
+    if: ${{ needs.planejar.outputs.vazio != 'sim' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -102,7 +120,8 @@ jobs:
       - name: Gerar a parte ${{ matrix.k }}
         env:
           REFAZER: ${{ inputs.refazer && '1' || '0' }}
-        run: python3 gerar.py parte '${{ inputs.escopo }}' ${{ inputs.partes }} ${{ matrix.k }} --saida audio
+          ESCOPO: ${{ needs.planejar.outputs.escopo }}
+        run: python3 gerar.py parte "$ESCOPO" ${{ inputs.partes || '8' }} ${{ matrix.k }} --saida audio
       - uses: actions/upload-artifact@v4
         with:
           name: audio-${{ strategy.job-index }}
@@ -111,7 +130,8 @@ jobs:
           if-no-files-found: ignore
 
   publicar:
-    needs: gerar
+    needs: [planejar, gerar]
+    if: ${{ needs.planejar.outputs.vazio != 'sim' }}
     runs-on: ubuntu-latest
     env:
       TEM_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && 'sim' || 'nao' }}
@@ -148,7 +168,7 @@ jobs:
       # a reserva tem 1 GB: leva a Bíblia, as confissões e a família; as leituras e os Pais ficam só no Cloudflare
       # (se ele cair, essas páginas usam a voz do aparelho)
       - name: Montar a reserva (GitHub Pages)
-        if: ${{ inputs.github_pages }}
+        if: ${{ github.event_name == 'schedule' || inputs.github_pages }}
         run: |
           cp -al site site-gh
           rm -rf site-gh/audio/p/leituras site-gh/audio/p/pais site-gh/audio/indice.json
@@ -162,9 +182,9 @@ jobs:
             echo "PUBLICAR_GH=sim" >> "$GITHUB_ENV"
           fi
       - uses: actions/upload-pages-artifact@v3
-        if: ${{ inputs.github_pages && env.PUBLICAR_GH == 'sim' }}
+        if: ${{ (github.event_name == 'schedule' || inputs.github_pages) && env.PUBLICAR_GH == 'sim' }}
         with:
           path: site-gh
       - id: deploy
-        if: ${{ inputs.github_pages && env.PUBLICAR_GH == 'sim' }}
+        if: ${{ (github.event_name == 'schedule' || inputs.github_pages) && env.PUBLICAR_GH == 'sim' }}
         uses: actions/deploy-pages@v4
