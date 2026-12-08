@@ -1,21 +1,26 @@
 name: Gerar áudio
 
-# Gera o áudio da Bíblia Livre (voz faber do Piper) e publica no Cloudflare Pages (o endereço principal,
-# sola-audio-pages.pages.dev) e no GitHub Pages (reserva).
-# O áudio não é commitado: cada execução gera tudo de novo e publica como artefato do Pages,
-# então o repositório não acumula histórico de arquivos grandes.
+# Gera o áudio do "Ouvir" do Sola (voz faber do Piper) e publica no Cloudflare Pages (o endereço principal,
+# sola-audio-pages.pages.dev) e no GitHub Pages (reserva): a Bíblia Livre e as páginas de leitura do site.
+# O áudio não é commitado: cada execução publica de novo como artefato do Pages, então o repositório não acumula
+# histórico de arquivos grandes. A publicação substitui tudo o que está no ar, por isso o passo "Montar o site" baixa
+# do ar o que não foi gerado agora (gerar.py completar) e recusa publicar se algo publicado fosse sumir (conferir).
 
 on:
   workflow_dispatch:
     inputs:
       escopo:
-        description: "O que gerar: nt, at, salmos, tudo ou códigos (MAT,PSA)"
-        default: "nt,salmos"
+        description: "O que gerar (o resto do que está no ar é mantido): Bíblia = nt, at, salmos, tudo ou códigos (MAT,PSA); páginas = confissoes, familia, leituras, pais, acervo ou um endereço (confissoes/heidelberg); nada = só publicar de novo"
+        default: "confissoes/heidelberg"
       partes:
         description: "Em quantas máquinas dividir"
         default: "8"
+      refazer:
+        description: "Sintetizar de novo também as páginas cujo texto não mudou (ex.: depois de mexer no pronuncia.json)"
+        type: boolean
+        default: false
       github_pages:
-        description: "Publicar também no GitHub Pages (não para testes: a publicação substitui tudo)"
+        description: "Publicar também no GitHub Pages, a reserva (desligue nos testes)"
         type: boolean
         default: true
 
@@ -33,13 +38,27 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.p.outputs.matrix }}
+      textos: ${{ steps.ref.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
+      # todas as máquinas leem o mesmo commit do site, para a divisão do plano valer em todas
+      - id: ref
+        run: echo "sha=$(git ls-remote https://github.com/khennedysantos/logos-biblia refs/heads/main | cut -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: khennedysantos/logos-biblia
+          ref: ${{ steps.ref.outputs.sha }}
           path: textos
-          sparse-checkout: data/bibles/blivre
+          sparse-checkout: |
+            data/bibles/blivre
+            confissoes
+            familia
+            leituras
+            pais
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q beautifulsoup4 lxml
       - id: p
         run: echo "matrix=$(python3 gerar.py plano '${{ inputs.escopo }}' ${{ inputs.partes }})" >> "$GITHUB_OUTPUT"
 
@@ -48,14 +67,21 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.planejar.outputs.matrix) }}
+      matrix:
+        k: ${{ fromJSON(needs.planejar.outputs.matrix).parte }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
           repository: khennedysantos/logos-biblia
+          ref: ${{ needs.planejar.outputs.textos }}
           path: textos
-          sparse-checkout: data/bibles/blivre
+          sparse-checkout: |
+            data/bibles/blivre
+            confissoes
+            familia
+            leituras
+            pais
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -67,19 +93,22 @@ jobs:
       - name: Instalar
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
-          pip install -q piper-tts==1.9.0 numpy
+          pip install -q piper-tts==1.9.0 numpy beautifulsoup4 lxml
           mkdir -p vozes
           for x in onnx onnx.json; do
             [ -f vozes/pt_BR-faber-medium.$x ] || curl -sfL -o vozes/pt_BR-faber-medium.$x \
               "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/pt_BR-faber-medium.$x"
           done
-      - name: Gerar ${{ matrix.parte }}
-        run: python3 gerar.py livros '${{ matrix.parte }}' --saida audio
+      - name: Gerar a parte ${{ matrix.k }}
+        env:
+          REFAZER: ${{ inputs.refazer && '1' || '0' }}
+        run: python3 gerar.py parte '${{ inputs.escopo }}' ${{ inputs.partes }} ${{ matrix.k }} --saida audio
       - uses: actions/upload-artifact@v4
         with:
           name: audio-${{ strategy.job-index }}
           path: audio
           retention-days: 3
+          if-no-files-found: ignore
 
   publicar:
     needs: gerar
@@ -91,16 +120,24 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: actions/download-artifact@v4
+        continue-on-error: true      # escopo "nada": não há artefato, e o completar traz tudo do ar
         with:
           pattern: audio-*
           merge-multiple: true
           path: site/audio
       - name: Montar o site
         run: |
+          mkdir -p site/audio
           cp index.html _headers site/
           touch site/.nojekyll
+          python3 gerar.py completar --saida site/audio
+          python3 gerar.py montar --saida site/audio
           python3 gerar.py indice --saida site/audio
+          python3 gerar.py conferir --saida site/audio
           du -sh site
       - name: Publicar no Cloudflare Pages (sola-audio-pages.pages.dev)
         if: ${{ env.TEM_CF == 'sim' }}
@@ -108,10 +145,26 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 pages deploy site --project-name sola-audio-pages --branch main --commit-dirty=true
+      # a reserva tem 1 GB: leva a Bíblia, as confissões e a família; as leituras e os Pais ficam só no Cloudflare
+      # (se ele cair, essas páginas usam a voz do aparelho)
+      - name: Montar a reserva (GitHub Pages)
+        if: ${{ inputs.github_pages }}
+        run: |
+          cp -al site site-gh
+          rm -rf site-gh/audio/p/leituras site-gh/audio/p/pais site-gh/audio/indice.json
+          python3 gerar.py indice --saida site-gh/audio
+          du -sh site-gh
+          tamanho=$(du -sm site-gh | cut -f1)
+          if [ "$tamanho" -gt 960 ]; then
+            echo "::warning::A reserva passaria de 1 GB ($tamanho MB): o GitHub Pages não foi atualizado"
+            echo "PUBLICAR_GH=nao" >> "$GITHUB_ENV"
+          else
+            echo "PUBLICAR_GH=sim" >> "$GITHUB_ENV"
+          fi
       - uses: actions/upload-pages-artifact@v3
-        if: ${{ inputs.github_pages }}
+        if: ${{ inputs.github_pages && env.PUBLICAR_GH == 'sim' }}
         with:
-          path: site
+          path: site-gh
       - id: deploy
-        if: ${{ inputs.github_pages }}
+        if: ${{ inputs.github_pages && env.PUBLICAR_GH == 'sim' }}
         uses: actions/deploy-pages@v4
