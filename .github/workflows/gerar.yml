@@ -56,7 +56,7 @@ jobs:
           ref: ${{ steps.ref.outputs.sha }}
           path: textos
           sparse-checkout: |
-            data/bibles/blivre
+            data/bibles
             confissoes
             familia
             leituras
@@ -95,7 +95,7 @@ jobs:
           ref: ${{ needs.planejar.outputs.textos }}
           path: textos
           sparse-checkout: |
-            data/bibles/blivre
+            data/bibles
             confissoes
             familia
             leituras

@@ -33,8 +33,19 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-TEXTOS = Path(os.environ.get("TEXTOS", "textos/data/bibles/blivre"))
 SITE = Path(os.environ.get("SITE", "textos"))        # a raiz do logos-biblia, com as páginas geradas
+
+
+def traducao_padrao():
+    """a tradução em português que o site usa: a ficha com "padrao" em data/books.json (a mesma que o app lê)"""
+    try:
+        fichas = json.loads((SITE / "data" / "books.json").read_text(encoding="utf-8"))["translations"]
+    except (OSError, ValueError, KeyError):
+        return "blivre"
+    return next((f["id"] for f in fichas if f.get("lang") == "pt" and f.get("padrao")), "blivre")
+
+
+TEXTOS = Path(os.environ.get("TEXTOS", SITE / "data" / "bibles" / traducao_padrao()))
 VOZ = Path(os.environ.get("VOZ", "vozes/pt_BR-faber-medium.onnx"))
 SR, SILENCIO, FADE = 22050, 0.30, 0.005
 PAUSA_TITULO = 0.60                                    # depois de um título (Pergunta 1, Capítulo 3…)
