@@ -137,7 +137,7 @@ jobs:
       TEM_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && 'sim' || 'nao' }}
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -185,6 +185,15 @@ jobs:
         if: ${{ (github.event_name == 'schedule' || inputs.github_pages) && env.PUBLICAR_GH == 'sim' }}
         with:
           path: site-gh
-      - id: deploy
+      # às vezes o GitHub ainda não enxerga o artefato que acabou de receber ("No artifacts named github-pages"):
+      # espera um pouco e tenta outra vez antes de dar erro
+      - id: deploy1
         if: ${{ (github.event_name == 'schedule' || inputs.github_pages) && env.PUBLICAR_GH == 'sim' }}
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Esperar para tentar de novo
+        if: ${{ steps.deploy1.outcome == 'failure' }}
+        run: sleep 90
+      - id: deploy2
+        if: ${{ steps.deploy1.outcome == 'failure' }}
         uses: actions/deploy-pages@v4
