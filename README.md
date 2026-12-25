@@ -20,3 +20,11 @@ O workflow **Gerar áudio** roda sozinho todo dia às 04:23 de Brasília com o e
 compara o texto do site (a `main` do logos-biblia) com o que está publicado e gera só os livros da Bíblia com texto
 diferente e as páginas de leitura novas ou mudadas (confissões, catecismos, família, leituras e Pais). Sem mudança, não
 faz nada. À mão, `auto` também é o padrão do botão *Run workflow*.
+
+## Comentários (`comentarios/`)
+
+Comentários de outros autores para o Sola, publicados em `sola-comentarios.pages.dev` pelo workflow `comentarios.yml` (projeto do Cloudflare separado do áudio).
+
+- `comentarios/dados/agostinho-joao.json`: os 124 sermões de Agostinho sobre João (inglês de Gibb e Innes, 1888, domínio público) e a tradução. Cada seção traz o versículo que explica (`v`). Vem do `agostinho_joao.py`, que lê o volume da CCEL.
+- A tradução é feita pelo Gemini no repositório `logos-biblia` (workflow `traduzir-gemini.yml`, etapa `comentarios`, branch `traducao-gemini-comentarios`). Para trazer: copie `obras/agostinho-joao.json` de lá para `comentarios/dados/`.
+- `montar.py` gera os arquivos por capítulo e o `indice.json`. Um capítulo só entra em português quando está todo traduzido. Copie o índice para `data/commentaries/autores.json` do `logos-biblia`.

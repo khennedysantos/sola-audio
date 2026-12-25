@@ -1,0 +1,60 @@
+"""Monta os arquivos dos comentários que o Sola lê do Cloudflare (sola-comentarios.pages.dev).
+
+De comentarios/dados/<obra>.json saem site/<autor>/{pt,en}/<LIVRO>/<cap>.json:
+  {"14": {"k": 0, "s": [["Sermão 2, 15", "texto"], …]}}   k = a seção que mais cita o versículo, a que o site abre primeiro
+O português de um capítulo só sai quando todas as seções dele estão traduzidas. Escreve também indice.json, com os
+capítulos prontos de cada autor e o hash de cada livro: copie-o para data/commentaries/autores.json do logos-biblia.
+
+uso: python3 comentarios/ferramentas/montar.py [pasta de saída] [--parcial]   (--parcial: prévia, com o que já está traduzido)"""
+import hashlib, json, sys
+from pathlib import Path
+
+DADOS = Path(__file__).resolve().parents[1] / "dados"
+# id do autor no site: (arquivo de dados, nome da parte em português e em inglês)
+AUTORES = {"agostinho": [("agostinho-joao", "Sermão", "Tractate")]}
+
+
+def principal():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    saida, parcial = Path(args[0] if args else "site"), "--parcial" in sys.argv
+    indice = {}
+    for autor, obras in AUTORES.items():
+        livros = {}
+        for arq, parte_pt, parte_en in obras:
+            obra = json.loads((DADOS / f"{arq}.json").read_text(encoding="utf-8"))
+            usfm = obra["usfm"]
+            caps = {}
+            for c in obra["livros"][0]["caps"]:
+                for s in c["secoes"]:
+                    cap, v = s["v"].split(":")
+                    caps.setdefault(cap, {}).setdefault(v, []).append((c["n"], s))
+            prontos, h = [], hashlib.sha1()
+            for lingua, parte, campo in (("en", parte_en, "en"), ("pt", parte_pt, "pt")):
+                for cap, versos in sorted(caps.items(), key=lambda x: int(x[0])):
+                    completo = all(s["pt"] for ss in versos.values() for _, s in ss)
+                    if lingua == "pt" and not completo and not parcial:
+                        continue
+                    doc = {}
+                    for v, ss in sorted(versos.items(), key=lambda x: int(x[0])):
+                        ss = [(n, s) for n, s in ss if s[campo]]
+                        if ss:
+                            k = max(range(len(ss)), key=lambda i: (ss[i][1]["q"], -i))
+                            doc[v] = {"k": k, "s": [[f"{parte} {n}, {s['n']}", s[campo]] for n, s in ss]}
+                    if not doc:
+                        continue
+                    txt = json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
+                    h.update(txt.encode())
+                    destino = saida / autor / lingua / usfm / f"{cap}.json"
+                    destino.parent.mkdir(parents=True, exist_ok=True)
+                    destino.write_text(txt, encoding="utf-8")
+                    if lingua == "pt":
+                        prontos.append(int(cap))
+            livros[usfm] = {"pt": prontos, "en": sorted(map(int, caps)), "v": h.hexdigest()[:8]}
+            print(f"{autor} {usfm}: {len(prontos)} de {len(caps)} capítulos em português")
+        indice[autor] = livros
+    saida.mkdir(parents=True, exist_ok=True)
+    (saida / "indice.json").write_text(json.dumps(indice, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    principal()

@@ -1,0 +1,8 @@
+/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=31536000, immutable
+  X-Robots-Tag: noindex
+
+/indice.json
+  ! Cache-Control
+  Cache-Control: public, max-age=300

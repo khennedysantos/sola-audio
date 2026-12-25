@@ -1,0 +1,53 @@
+name: Publicar comentários
+
+# Os comentários que não cabem no repositório do site (limite de 1 GB do GitHub Pages) ficam no Cloudflare Pages, em
+# sola-comentarios.pages.dev: Agostinho em João e os próximos autores. Projeto separado do áudio, para um não substituir o
+# outro. Monta de comentarios/dados/ com o montar.py e publica a cada mudança. Depois, o indice.json que o montar.py imprime
+# vai para data/commentaries/autores.json do logos-biblia: é ele que diz ao site quais capítulos mostrar.
+on:
+  push:
+    branches: [main]
+    paths: ["comentarios/**", ".github/workflows/comentarios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: comentarios
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Montar
+        run: |
+          python3 comentarios/ferramentas/montar.py site
+          cp comentarios/_headers site/
+          echo '<!doctype html><meta charset="utf-8"><title>Sola: comentários</title><p>Arquivos do <a href="https://solabiblia.com.br">Sola</a>.</p>' > site/index.html
+          cat site/indice.json; echo; du -sh site; find site -type f | wc -l
+      - name: Criar o projeto na primeira vez
+        run: |
+          if ! npx --yes wrangler@4 pages project list | grep -q "sola-comentarios"; then
+            npx --yes wrangler@4 pages project create sola-comentarios --production-branch main
+          fi
+      - name: Publicar no Cloudflare Pages
+        run: npx --yes wrangler@4 pages deploy site --project-name sola-comentarios --branch main --commit-dirty=true
+      - name: Conferir no ar
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fsS "https://sola-comentarios.pages.dev/indice.json?c=$GITHUB_SHA" -o ar.json && cmp -s ar.json site/indice.json; then
+              curl -fsSI "https://sola-comentarios.pages.dev/agostinho/en/JHN/3.json?c=$GITHUB_SHA"; exit 0
+            fi
+            sleep 6
+          done
+          echo "o que está no ar não é o que foi montado"; exit 1
