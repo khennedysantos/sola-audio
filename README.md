@@ -26,5 +26,6 @@ faz nada. À mão, `auto` também é o padrão do botão *Run workflow*.
 Comentários de outros autores para o Sola, publicados em `sola-comentarios.pages.dev` pelo workflow `comentarios.yml` (projeto do Cloudflare separado do áudio).
 
 - `comentarios/dados/agostinho-joao.json`: os 124 sermões de Agostinho sobre João (inglês de Gibb e Innes, 1888, domínio público) e a tradução. Cada seção traz o versículo que explica (`v`). Vem do `agostinho_joao.py`, que lê o volume da CCEL.
-- A tradução é feita pelo Gemini no repositório `logos-biblia` (workflow `traduzir-gemini.yml`, etapa `comentarios`, branch `traducao-gemini-comentarios`). Para trazer: copie `obras/agostinho-joao.json` de lá para `comentarios/dados/`.
+- `comentarios/dados/spurgeon-salmos.json`: O Tesouro de Davi, de Spurgeon, Salmos 1 a 57 (só a exposição dele e a introdução de cada salmo), uma seção por versículo. Vem do `spurgeon_salmos.py`, que lê os volumes 1 e 2 do Projeto Gutenberg.
+- A tradução é feita pelo Gemini no repositório `logos-biblia` (workflow `traduzir-gemini.yml`, etapa `comentarios`, branch `traducao-gemini-comentarios`). Para trazer: copie `obras/<obra>.json` de lá para `comentarios/dados/`.
 - `montar.py` gera os arquivos por capítulo e o `indice.json`. Um capítulo só entra em português quando está todo traduzido. Copie o índice para `data/commentaries/autores.json` do `logos-biblia`.

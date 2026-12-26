@@ -11,7 +11,9 @@ from pathlib import Path
 
 DADOS = Path(__file__).resolve().parents[1] / "dados"
 # id do autor no site: (arquivo de dados, nome da parte em português e em inglês)
-AUTORES = {"agostinho": [("agostinho-joao", "Sermão", "Tractate")]}
+# (sem nome da parte: obra que comenta versículo a versículo; só a introdução, n = 0, leva rótulo)
+AUTORES = {"agostinho": [("agostinho-joao", "Sermão", "Tractate")], "spurgeon": [("spurgeon-salmos", "", "")]}
+INTRODUCAO = {"pt": "Introdução ao salmo", "en": "Introduction to the psalm"}
 
 
 def principal():
@@ -39,7 +41,7 @@ def principal():
                         ss = [(n, s) for n, s in ss if s[campo]]
                         if ss:
                             k = max(range(len(ss)), key=lambda i: (ss[i][1]["q"], -i))
-                            doc[v] = {"k": k, "s": [[f"{parte} {n}, {s['n']}", s[campo]] for n, s in ss]}
+                            doc[v] = {"k": k, "s": [[f"{parte} {n}, {s['n']}" if parte else "" if s["n"] else INTRODUCAO[lingua], s[campo]] for n, s in ss]}
                     if not doc:
                         continue
                     txt = json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
