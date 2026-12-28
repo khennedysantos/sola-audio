@@ -4,6 +4,8 @@ De comentarios/dados/<obra>.json saem site/<autor>/{pt,en}/<LIVRO>/<cap>.json:
   {"14": {"k": 0, "s": [["Sermão 2, 15", "texto"], …]}}   k = a seção que mais cita o versículo, a que o site abre primeiro
 O português de um capítulo só sai quando todas as seções dele estão traduzidas. Escreve também indice.json, com os
 capítulos prontos de cada autor e o hash de cada livro: copie-o para data/commentaries/autores.json do logos-biblia.
+As correções conferidas ficam em comentarios/correcoes.json (k = "sermão|seção", ou "*" para trocar em toda a obra) e entram
+aqui, na montagem: assim a tradução do dia seguinte pode ser copiada por cima de dados/ sem apagá-las.
 
 uso: python3 comentarios/ferramentas/montar.py [pasta de saída] [--parcial]   (--parcial: prévia, com o que já está traduzido)"""
 import hashlib, json, sys
@@ -16,6 +18,18 @@ AUTORES = {"agostinho": [("agostinho-joao", "Sermão", "Tractate")], "spurgeon":
 INTRODUCAO = {"pt": "Introdução ao salmo", "en": "Introduction to the psalm"}
 
 
+def corrigir(obra, arq):
+    lista = json.loads((DADOS.parent / "correcoes.json").read_text(encoding="utf-8")).get(arq, [])
+    secoes = {f"{c['n']}|{s['n']}": s for c in obra["livros"][0]["caps"] for s in c["secoes"]}
+    for x in lista:
+        for s in secoes.values() if x["k"] == "*" else [secoes[x["k"]]]:
+            if not s["pt"]:
+                continue
+            if x["k"] != "*" and s["pt"].count(x["de"]) != 1:
+                sys.exit(f"{arq} {x['k']}: a correção não acha (uma vez só) \"{x['de']}\"")
+            s["pt"] = s["pt"].replace(x["de"], x["para"])
+
+
 def principal():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     saida, parcial = Path(args[0] if args else "site"), "--parcial" in sys.argv
@@ -24,6 +38,7 @@ def principal():
         livros = {}
         for arq, parte_pt, parte_en in obras:
             obra = json.loads((DADOS / f"{arq}.json").read_text(encoding="utf-8"))
+            corrigir(obra, arq)
             usfm = obra["usfm"]
             caps = {}
             for c in obra["livros"][0]["caps"]:
