@@ -8,7 +8,7 @@ As correções conferidas ficam em comentarios/correcoes.json (k = "sermão|seç
 aqui, na montagem: assim a tradução do dia seguinte pode ser copiada por cima de dados/ sem apagá-las.
 
 uso: python3 comentarios/ferramentas/montar.py [pasta de saída] [--parcial]   (--parcial: prévia, com o que já está traduzido)"""
-import hashlib, json, sys
+import hashlib, json, re, sys
 from pathlib import Path
 
 DADOS = Path(__file__).resolve().parents[1] / "dados"
@@ -30,6 +30,23 @@ def corrigir(obra, arq):
             s["pt"] = s["pt"].replace(x["de"], x["para"])
 
 
+def separar(obra):
+    """Versículo marcado de outro jeito na edição ("3.—", "Verse 4.—") ficou no fim da seção de cima: vira uma seção dele."""
+    marca = re.compile(r"(?m)^(?:Verse |Versículo )?(\d+)(?:, \d+)*\. ?— ?")
+    for c in obra["livros"][0]["caps"]:
+        novas = []
+        for s in c["secoes"]:
+            partes = {k: marca.split(s[k] or "") for k in ("en", "pt")}
+            nums = partes["en"][1::2]
+            if s["pt"] and partes["pt"][1::2] != nums:
+                sys.exit(f"{obra['id']} {c['n']}|{s['n']}: os versículos marcados no português não são os do inglês")
+            for i, n in enumerate([s["n"], *nums]):
+                en, pt = (partes[k][2 * i].strip() if s[k] else s[k] for k in ("en", "pt"))
+                if en:
+                    novas.append({**s, "n": int(n), "v": f"{s['v'].split(':')[0]}:{max(1, int(n))}", "en": en, "pt": pt})
+        c["secoes"] = novas
+
+
 def principal():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     saida, parcial = Path(args[0] if args else "site"), "--parcial" in sys.argv
@@ -39,6 +56,8 @@ def principal():
         for arq, parte_pt, parte_en in obras:
             obra = json.loads((DADOS / f"{arq}.json").read_text(encoding="utf-8"))
             corrigir(obra, arq)
+            if not parte_pt:
+                separar(obra)
             usfm = obra["usfm"]
             caps = {}
             for c in obra["livros"][0]["caps"]:
