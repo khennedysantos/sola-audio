@@ -4,7 +4,8 @@ De comentarios/dados/<obra>.json saem site/<autor>/{pt,en}/<LIVRO>/<cap>.json:
   {"14": {"k": 0, "s": [["Sermão 2, 15", "texto"], …]}}   k = a seção que mais cita o versículo, a que o site abre primeiro
 O português de um capítulo só sai quando todas as seções dele estão traduzidas. Escreve também indice.json, com os
 capítulos prontos de cada autor e o hash de cada livro: copie-o para data/commentaries/autores.json do logos-biblia.
-As correções conferidas ficam em comentarios/correcoes.json (k = "sermão|seção", ou "*" para trocar em toda a obra) e entram
+As correções conferidas ficam em comentarios/correcoes.json (k = "sermão|seção", ou "*" para trocar em toda a obra;
+palavra: true = todas as vezes em que a palavra inteira aparece na seção) e entram
 aqui, na montagem: assim a tradução do dia seguinte pode ser copiada por cima de dados/ sem apagá-las.
 
 uso: python3 comentarios/ferramentas/montar.py [pasta de saída] [--parcial]   (--parcial: prévia, com o que já está traduzido)"""
@@ -24,6 +25,9 @@ def corrigir(obra, arq):
     for x in lista:
         for s in secoes.values() if x["k"] == "*" else [secoes[x["k"]]]:
             if not s["pt"]:
+                continue
+            if x.get("palavra"):
+                s["pt"] = re.sub(rf"\b{x['de']}\b", x["para"], s["pt"])
                 continue
             if x["k"] != "*" and s["pt"].count(x["de"]) != 1:
                 sys.exit(f"{arq} {x['k']}: a correção não acha (uma vez só) \"{x['de']}\"")
