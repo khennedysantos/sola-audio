@@ -196,7 +196,10 @@
   {"k": "120|6", "de": "senhor", "para": "Senhor", "palavra": true},
   {"k": "120|9", "de": "jesus", "para": "Jesus", "palavra": true},
   {"k": "120|9", "de": "escritura", "para": "Escritura", "palavra": true},
-  {"k": "120|9", "de": "senhor", "para": "Senhor", "palavra": true}
+  {"k": "120|9", "de": "senhor", "para": "Senhor", "palavra": true},
+  {"k": "124|5", "de": "e formulassem os seus passos", "para": "e dirigissem os seus passos"},
+  {"k": "123|5", "de": "Cujo amor deve, naquele", "para": "O amor a ele deve, naquele"},
+  {"k": "124|3", "de": "recomendar o valor precioso da sua morte", "para": "realçar o valor precioso da sua morte"}
  ],
  "spurgeon-salmos": [
   {"k": "1|6", "de": "eles mesmos percerão", "para": "eles mesmos perecerão"},
@@ -241,6 +244,20 @@
   {"k": "51|14", "de": "recepcionista, lavador de pés", "para": "zelador dos bancos, lavador de pés"},
   {"k": "51|15", "de": "desentupa sua boca calada", "para": "destranque sua boca calada"},
   {"k": "51|17", "de": "humilhado e carpido pelo pecado", "para": "humilhado e quebrantado pelo pecado"},
-  {"k": "51|19", "de": "tu te me comprazerás em aceitá-las", "para": "tu te comprazerás em aceitá-las"}
+  {"k": "51|19", "de": "tu te me comprazerás em aceitá-las", "para": "tu te comprazerás em aceitá-las"},
+  {"k": "2|5", "de": "cumando-a de bens", "para": "cumulando-a de bens"},
+  {"k": "5|4", "de": "eles despencaram nas torrentes", "para": "eles despencarão nas torrentes"},
+  {"k": "8|0", "de": "entrega à reverie", "para": "entrega ao devaneio"},
+  {"k": "9|7", "de": "da Bancada do Rei", "para": "do Banco do Rei"},
+  {"k": "15|0", "de": "título dedutório", "para": "título dedicatório"},
+  {"k": "15|2", "de": "se se inclinarem para um lado", "para": "se pendem para um lado"},
+  {"k": "15|2", "de": "se perderem a prumo", "para": "se perderem o prumo"},
+  {"k": "16|0", "de": "as duas são juntadas", "para": "as duas são unidas"},
+  {"k": "17|9", "de": "É esperançoso para nós quando", "para": "É motivo de esperança para nós quando"},
+  {"k": "17|11", "de": "é um dos nós, e nisto", "para": "é um destes “nós”, e nisto"},
+  {"k": "17|15", "de": "Vlumbragens de glória", "para": "Vislumbres da glória"},
+  {"k": "8|3", "de": "desígnos", "para": "desígnios"},
+  {"k": "3|1", "de": "estarrecia e perplexava", "para": "estarrecia e desconcertava"},
+  {"k": "15|3", "de": "aqueles que a condescendem", "para": "aqueles que lhe dão rédea"}
  ]
 }
