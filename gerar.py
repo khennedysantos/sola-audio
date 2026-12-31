@@ -60,7 +60,7 @@ NT = ("MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM H
       "JUD REV").split()
 # seção do site → quantas partes do endereço formam a coleção (o tempos.json): confissoes/heidelberg, familia/marco,
 # leituras/calvino/institutas, pais/agostinho/confissoes. O /ouvir.js do site usa a mesma tabela (SECOES)
-SECOES = {"confissoes": 2, "familia": 2, "leituras": 3, "pais": 3}
+SECOES = {"confissoes": 2, "familia": 2, "leituras": 3, "livros": 2, "pais": 3}
 
 # palavras que a voz lê errado (pronuncia.json): "grafia no texto": "grafia que soa certo" (ou [[ fonemas do espeak ]]);
 # troca só a palavra inteira, a mais longa primeiro ("Ben-Hadade" antes de "Hadade")
